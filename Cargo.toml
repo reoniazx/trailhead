@@ -1,0 +1,25 @@
+[package]
+name = "trailhead"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bevy = "=0.19.1"
+fastrand = "2.5"
+crossbeam-channel = "0.5"
+trace-macro = { path = "trace-macro" }
+[profile.dev]
+debug = 0
+
+[target.'cfg(target_os = "macos")'.dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+nokhwa = { version = "0.10.11", features = ["input-avfoundation"] }
+nokhwa-bindings-macos = "0.2.4"
+ort = "=2.0.0-rc.11"
+
+[patch.crates-io]
+# Computer_Vision's fix for the macOS Blocks ABI in the camera bindings.
+block = { path = "vendor/block" }
+
+[profile.dev.package.nokhwa-core]
+opt-level = 2
