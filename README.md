@@ -1,143 +1,142 @@
 # Trailhead
 
-เกมจำลองการเดินของ NPC ด้วย Bevy 0.19.1 บนแผนที่ขนาด 16 × 16 ถึง 256 × 256 ช่อง
+An NPC pathfinding simulation built with Bevy 0.19.1 on grids ranging from 16 × 16 to 256 × 256 tiles.
 
-เปิด **Play Trailhead.command** บน macOS หรือใช้ `cargo run --locked` ในโฟลเดอร์นี้ ต้องมี Rust และ Cargo เปิดครั้งแรกอาจใช้เวลา build
+Open **Play Trailhead.command** on macOS or run `cargo run --locked` in this directory. Rust and Cargo are required; the first launch may take a moment to build.
 
-![แผนที่](preview.png)
+![Map preview](preview.png)
 
-## กล้องและแผงด้านซ้าย
+## Camera and Left Panel
 
-- ลากเมาส์ซ้ายเพื่อหมุนและก้มเงย หรือใช้ Q/E กับลูกศรขึ้นลง
-- ใช้ WASD, Shift + ลากซ้าย หรือกดปุ่มกลางแล้วลากเพื่อเลื่อนมุมมอง
-- เลื่อนล้อเมาส์หรือเลื่อนสองนิ้วบนแทร็กแพดเพื่อซูม หรือกด + และ -
-- P สลับภาพแบบ Orthographic กับ Perspective และ X คืนค่ากล้อง
-- คลิกหรือลากแถบ FOV ในแผงซ้ายเพื่อสลับเข้าโหมด Perspective และปรับมุมมอง 30°–110° ค่ามุมมองจะเก็บไว้เมื่อสลับโหมดด้วย P
-- แผงฝั่งซ้ายรวมตัวเลือกอัลกอริทึม เครื่องมือแผนที่ FOV และ Code กด H เพื่อซ่อนหรือแสดงทั้งแผง
-- src/view.rs จัดการกล้อง การคลิก และภาพฉากหลังแผง
+- Drag with the left mouse button to orbit and tilt, or use Q/E and the Up/Down arrow keys.
+- Use WASD, Shift + left-drag, or middle-drag to pan the view.
+- Scroll the mouse wheel or use two-finger trackpad scroll to zoom, or press + and -.
+- Press P to toggle between Orthographic and Perspective projection, and X to reset the camera.
+- Click or drag the FOV slider in the left panel to switch to Perspective mode and adjust the field of view between 30° and 110°. The value is preserved when toggling projection modes with P.
+- The left panel includes algorithm choices, map tools, FOV, and Code. Press H to hide or show the entire panel.
+- `src/view.rs` handles the camera, picking/clicking, and the scene framing behind the panel.
 
-## ควบคุมแผนที่ด้วยมือบน macOS
+## Hand Gesture Control on macOS
 
-กด `/` เพื่อเปิดกล้องและอนุญาตให้ใช้กล้องเมื่อ macOS ถาม กดอีกครั้งเพื่อปิด สถานะจะแสดงใต้ชื่อ Trailhead
+Press `/` to turn on the camera and allow camera access when macOS prompts you. Press it again to turn it off. Status is shown below the Trailhead title.
 
-- หันฝ่ามือเข้าหากล้อง กางนิ้วทั้งห้า แล้วเลื่อนมือเพื่อเลื่อนแผนที่
-- แตะปลายนิ้วโป้งกับนิ้วชี้โดยเหยียดอีกสามนิ้วไว้ ขยับมือซ้ายขวาเพื่อหมุน หรือขึ้นลงเพื่อปรับมุมก้มเงย
-- กำมือเพื่อหยุดและย้ายมือกลับไปจุดเริ่มต้น ใช้มือเดียวและให้เห็นข้อมือกับปลายนิ้วครบ
-- ถ้ากล้องเปิดไม่ได้ ให้ตรวจสิทธิ์กล้องของแอปที่ใช้เปิดเกมใน System Settings → Privacy & Security → Camera แล้วลองอีกครั้ง
+- Face your palm toward the camera with all five fingers spread, then move your hand to pan the map.
+- Pinch your thumb and index finger together while keeping the other three fingers extended; move left/right to orbit, or up/down to adjust pitch.
+- Make a fist to pause and return your hand to the starting position. Use one hand and keep your wrist and fingertips fully visible.
+- If the camera fails to open, check camera permissions for the app launching the game in System Settings → Privacy & Security → Camera, then try again.
 
-โค้ดใน `src/gestures` ดัดแปลงจาก Computer_Vision ประมวลผลภาพในเครื่องโดยไม่บันทึกหรือส่งภาพออกไป ใช้ [โมเดล MediaPipe แบบ ONNX](https://huggingface.co/michele-xilo/blazepose-onnx/tree/6815f34b37c88b353f94384596d2545a4db2b4df) (Apache 2.0) ใน `models/` และตัวแก้ไข Blocks ABI ใน `vendor/block`
+The code in `src/gestures` is adapted from Computer_Vision. Frames are processed locally without recording or sending images anywhere. It uses [MediaPipe ONNX models](https://huggingface.co/michele-xilo/blazepose-onnx/tree/6815f34b37c88b353f94384596d2545a4db2b4df) (Apache 2.0) in `models/` and a Blocks ABI workaround in `vendor/block`.
 
-## นำเสนอซอร์ส Rust
+## Inspecting Rust Source Live
 
-กด `J` หรือคลิก **[J] Code** ข้างชื่อ Trailhead เพื่อเปิดมุมมองโค้ดในแผงซ้ายและเริ่มค้นหาใหม่ บรรทัดสีทองแสดงคำสั่งปัจจุบัน ตัวเลขหลัง # คือลำดับเหตุการณ์ ส่วน Line hits นับจำนวนครั้งที่ผ่านจุดติดตามบนบรรทัดนี้ในรอบปัจจุบัน Last value แสดงค่าล่าสุดที่บันทึกได้พร้อมบรรทัดที่ให้ค่านั้น
+Press `J` or click **[J] Code** next to the Trailhead title to open the code view in the left panel and restart the search. The gold line marks the current statement, the number after `#` is the event sequence index, **Line hits** counts how many times trace points on that line were hit in the current run, and **Last value** displays the most recently recorded value along with the line that produced it.
 
-| ปุ่ม | การทำงาน |
+| Key | Action |
 |---|---|
-| `Space` | เล่นหรือหยุด |
-| `.` | หยุดแล้วไปยังคำสั่งถัดไป |
-| `Enter` | ไปจนถึงการเพิ่มช่องหรือบริเวณถัดไปใน `p.seen` แล้วหยุด |
-| `O` | ข้ามการค้นหาที่เหลือไปช่วงเคลื่อนที่ |
-| `F` | เปลี่ยนความเร็ว เริ่มต้นที่ 6 เหตุการณ์ต่อวินาที |
-| `R` | เริ่มรอบใหม่และล้างตัวนับ |
-| `J` | ปิดแผงแล้วกลับไปใช้ความเร็วของเกม |
+| `Space` | Play or pause |
+| `.` | Pause and step to the next statement |
+| `Enter` | Run until the next tile or region is added to `p.seen`, then pause |
+| `O` | Skip the remaining search and jump to movement |
+| `F` | Change playback speed (defaults to 6 events per second) |
+| `R` | Restart the run and clear counters |
+| `J` | Close the panel and return to normal game speed |
 
-ลองกด `4` เลือก Dijkstra เปิด `L` และ `J` แล้วกด `Enter` เพื่อหยุดที่ช่องแรก ใช้ `.` ตามค่า `j` ของเพื่อนบ้าน ดู `step_cost` ของพื้น แล้วอธิบาย `d = cost[i] + step_cost` เมื่อพบเส้นทางที่ถูกกว่า ให้ดูการเขียน `cost[j]` และ `prev[j]` ก่อนเพิ่มข้อมูลลง heap ลองเปลี่ยนเป็น `5` เพื่อดู A* บวกค่า h
+Try pressing `4` to select Dijkstra, enabling `L` and `J`, then pressing `Enter` to stop at the first tile. Use `.` to step through each neighbor `j`, inspect `step_cost` for the terrain, and trace `d = cost[i] + step_cost`. When a cheaper path is found, watch `cost[j]` and `prev[j]` update before pushing to the heap. Try switching to `5` to see A* add the heuristic `h`.
 
-แผงอ่าน src/search.rs และ src/sim.rs ที่ฝังไว้ตอน build ผ่าน include_str! เมื่อแก้โค้ดให้ build ใหม่ ตัวติดตามใช้ตำแหน่งคำสั่งจาก Rust macro คำสั่งหลายบรรทัดอาจมีจุดติดตามเดียว และหลายคำสั่งอาจอยู่บรรทัดเดียวกัน การค้นหารันฟังก์ชันเดิมซ้ำบนสำเนาแมพเพื่อส่งเหตุการณ์ตามลำดับจริงและให้ภาพตามทัน ส่วนการเดินจะแสดงผลทีละคำสั่งจากหนึ่งรอบจำลอง 1/120 วินาที แล้วอัปเดตตำแหน่งเมื่อจบรอบ สำหรับกลุ่มจะแสดงการคำนวณการเดินของตัวแรกที่ยังเคลื่อนไหว กด `J` ปิดแผงเมื่อต้องการดูตัวละครเดินต่อด้วยความเร็วปกติ
+The panel reads `src/search.rs` and `src/sim.rs` embedded at build time via `include_str!`; rebuild after editing source code. Tracing uses statement locations from a Rust macro—multi-line statements may share a single trace point, and multiple statements may appear on the same line. Searches re-run the same function on a copy of the map to emit events in actual execution order while keeping the visuals in sync. Movement steps through one 1/120 s simulation tick statement by statement and updates positions at the end of the tick. For groups, it traces movement calculations for the first active agent. Press `J` to close the panel when you want to watch the characters move at normal speed.
 
-## สร้างแผนที่
+## Map Editor
 
-เลือกเครื่องมือในแผงฝั่งซ้าย แล้วคลิกช่องบนพื้น กรอบสีแดงหมายถึงวางไม่ได้ พิกัดเริ่มที่ A1 และนับคอลัมน์ต่อจาก Z เป็น AA, AB จนถึง IV บนแผนที่ใหญ่ที่สุด พิกัดคงเดิมแม้หมุนกล้อง
+Choose a tool in the left panel and click tiles on the ground. A red outline means placement is blocked. Coordinates start at A1, with columns continuing past Z as AA, AB, up to IV on the largest map. Coordinates remain fixed even when the camera rotates.
 
-| เครื่องมือ | คีย์ | วิธีใช้ |
+| Tool | Key | Usage |
 |---|---|---|
-| Map + | `]` | ขยายด้านละสองเท่า เพิ่มหญ้าทางขวาและด้านล่าง |
-| Map - | `[` | ตัดด้านขวาและล่างออกครึ่งหนึ่ง ย้อนกลับได้ด้วย Z |
-| Start | B | ย้ายจุดเกิดตัวนำ ฝูงจะเลือกช่องว่างใกล้ตัวนำตามระยะเส้นตรง |
-| Flag | G หรือ Esc | ย้ายธงปลายทาง |
-| Tree | T | วาดป่ากั้นทางเดิน |
-| Water | U | วาดน้ำ ต้นทุน 6 |
-| Mud | M | วาดโคลน ต้นทุน 3 |
-| Grass | I | ลบสิ่งกีดขวางและคืนพื้นหญ้า ต้นทุน 1 |
-| Undo / Redo | Z / Y | ย้อนหรือทำซ้ำทีละการลาก เก็บได้ 128 ครั้ง |
-| Random | N | สุ่มป่า น้ำ โคลน และหญ้าตามขนาดปัจจุบัน พร้อมสุ่ม Start และ Flag คนละมุม มีทางเดินถึงกันเสมอ กดซ้ำเพื่อสุ่มใหม่ หรือ Z เพื่อย้อนกลับ |
-| Clear | | ล้างพื้นทั้งหมดเป็นหญ้า เก็บจุดเริ่มและธงไว้ |
-| Save / Load | | บันทึกทับช่องเดียวในไฟล์ trailhead.map หรือโหลดแผนที่และตำแหน่งทั้งสอง |
+| Map + | `]` | Doubles each side length, adding grass to the right and bottom |
+| Map - | `[` | Halves the map by trimming the right and bottom edges (undoable with Z) |
+| Start | B | Moves the lead fox spawn point; groups pick open tiles nearest the leader by straight-line distance |
+| Flag | G or Esc | Moves the destination flag |
+| Tree | T | Paints impassable trees |
+| Water | U | Paints water (cost 6) |
+| Mud | M | Paints mud (cost 3) |
+| Grass | I | Clears obstacles and restores grass (cost 1) |
+| Undo / Redo | Z / Y | Undoes or redoes one drag stroke at a time (up to 128 entries) |
+| Random | N | Generates random trees, water, mud, and grass at the current size, placing Start and Flag in opposite corners with a guaranteed path. Press again to regenerate, or Z to undo |
+| Clear | | Clears all terrain to grass while keeping Start and Flag |
+| Save / Load | | Overwrites a single slot in `trailhead.map`, or loads the saved map and both positions |
 
-ขนาดที่เลือกได้คือ 16, 32, 64, 128 และ 256 ช่องต่อด้าน ขนาดปัจจุบันอยู่ใต้แถบเครื่องมือ กล้องจะปรับให้เห็นแผนที่ใหม่อัตโนมัติ เมื่อย่อ เกมจะย้ายเฉพาะจุดเริ่มหรือธงที่หลุดขอบไปยังช่องที่เดินถึงกันได้โดยอัตโนมัติ หากไม่มีที่ว่าง เกมจะเปิดช่องหญ้าเท่าที่จำเป็น กด Z เพื่อคืนแผนที่และตำแหน่งเดิม Save และ Load เก็บขนาดตามจำนวนช่องในไฟล์ ใช้ไฟล์เดิมได้ กด C เพื่อกลับไปยังแผนที่เริ่มต้น 16 × 16
+Supported sizes are 16, 32, 64, 128, and 256 tiles per side. The current size is shown below the toolbar, and the camera adjusts automatically to frame the new map. When shrinking, only a Start or Flag that falls out of bounds is automatically relocated to a mutually reachable tile; if no open spot exists, minimal grass tiles are cleared. Press Z to restore the previous map and positions. Save and Load store the size based on the tile count in the file, keeping the existing file format. Press C to return to the default 16 × 16 map.
 
-เมื่อขนาดเกิน 32 ช่องต่อด้าน เกมจะรวมพื้นเป็นกลุ่มละ 16 × 16 ช่องและลดรายละเอียดตกแต่งพื้น ที่ขนาด 128 และ 256 ช่องต่อด้าน เกมจะรวมต้นไม้ทรงพีระมิดไว้กับพื้นแต่ละกลุ่มเพื่อลดจำนวนโมเดล การแสดงลำดับค้นหาใช้เวลาสูงสุดประมาณ 4 วินาทีที่ความเร็ว 1 เท่า ถ้าสำรวจเกิน 2,048 จุด จะแสดงตัวอย่างจุดบนแผนที่ ตัวเลข Explored และการหาเส้นทางยังใช้ข้อมูลทั้งหมด
+Above 32 tiles per side, ground tiles are batched into 16 × 16 chunks with reduced decorative detail. At 128 and 256 tiles per side, pyramid trees are merged into each chunk to reduce model draw calls. Search animation playback takes at most about 4 seconds at 1× speed; if more than 2,048 points are explored, a sampled subset is drawn on the map while the **Explored** counter and pathfinding itself still use the full dataset.
 
-ลากซ้ายเพื่อระบายหลายช่อง ขณะใช้แปรงให้กด Option (Alt) ค้างแล้วลากเพื่อหมุนกล้อง หรือกด Esc เพื่อกลับไปโหมดย้ายธง ห้ามปลูกต้นไม้ทับจุดเริ่มหรือธง และทั้งสองจุดต้องอยู่คนละช่องที่เดินได้
+Left-drag to paint multiple tiles. While using a brush, hold Option (Alt) and drag to orbit the camera, or press Esc to return to flag placement mode. Trees cannot be placed on Start or Flag, and the two markers must occupy distinct walkable tiles.
 
-ลองกด Clear วาง Start ที่ A1 และ Flag ที่ E1 ระบายน้ำที่ B1 ถึง D1 แล้วเปรียบเทียบ BFS กับ A* วิธีแรกเดินตรง 4 ก้าว มีต้นทุน 19 ส่วน A* เดินอ้อมทางหญ้า 6 ก้าว มีต้นทุน 6
+Try clicking **Clear**, placing Start at A1 and Flag at E1, painting water from B1 to D1, and comparing BFS with A*. BFS goes straight across in 4 steps for a cost of 19, while A* detours over grass in 6 steps for a cost of 6.
 
-## วิธีทดลอง
+## Running Experiments
 
-เลือกชื่อวิธีที่แถบซ้ายหรือกดเลขแถวบนของคีย์บอร์ด จุดสีขาวแสดงลำดับการค้นหา เส้นสีทองแสดงทางของจิ้งจอกตัวนำ วงเขียวคือจุดเริ่มต้น ธงแดงคือเป้าหมาย การค้นหาคำนวณก่อนแล้วเล่นภาพย้อนตามลำดับ จึงไม่ควรใช้เวลาของภาพเคลื่อนไหววัดประสิทธิภาพ CPU
+Select an algorithm from the left panel or press the top number row on the keyboard. White dots show the search order, the gold path shows the lead fox's route, the green ring is the start point, and the red flag is the goal. Pathfinding runs to completion before playing back visually, so do not use animation duration to measure CPU performance.
 
-- เลือก Flag แล้วคลิกซ้ายบนพื้นเพื่อย้ายธง คลิกขวาสลับหญ้า → ป่า → น้ำ → หญ้า ทุกครั้งที่แก้จะเริ่มจำลองใหม่
-- R เริ่มใหม่บนแผนที่เดิม C คืนแผนที่เริ่มต้น Space หยุดหรือเล่นต่อ
-- F สลับความเร็ว 0.5–4 เท่า V ซ่อนหรือแสดงเส้นทาง Q/E หมุนกล้อง
+- Select Flag and left-click on the ground to move the flag. Right-click cycles terrain through grass → tree → water → grass. Every edit restarts the simulation.
+- R restarts on the same map, C resets to the default map, and Space pauses or resumes.
+- F cycles playback speed from 0.5× to 4×, V toggles path visibility, and Q/E orbits the camera.
 
-| ปุ่ม | วิธี | สิ่งที่สังเกต |
+| Key | Algorithm | What to Observe |
 |---|---|---|
-| 1 | Direct | มุ่งตรงและหยุดเมื่อเจอป่า |
-| 2 | DFS | ขยายกิ่งลึกก่อน ทางที่พบอาจยาวมาก |
-| 3 | BFS | หาทางจำนวนก้าวน้อยสุดโดยคิดทุกช่องเท่ากันตอนค้นหา |
-| 4 | Dijkstra | หาต้นทุนต่ำสุดเมื่อเดินเข้าหญ้าเสีย 1 โคลนเสีย 3 และน้ำเสีย 6 |
-| 5 | A* | ใช้ระยะ Manhattan ช่วยจัดลำดับการค้นหา |
-| 6 | NavMesh | รวมช่องชนิดเดียวกันเป็นสี่เหลี่ยมแล้วใช้ A* ผ่านกึ่งกลางขอบร่วม |
-| 7 | Boids | จิ้งจอกสูงสุด 12 ตัวเดินตาม A* พร้อมแยกตัว ปรับทิศ และรวมฝูง |
-| 8 | RVO | สูงสุด 12 ตัวสุ่มตัวอย่างความเร็วเชิงมุมแบบช่วงคงที่เพื่อหลบกัน โดยคาดว่าอีกฝ่ายเปลี่ยนความเร็วตรงข้าม |
-| 9 | Flow Field | คำนวณ Dijkstra ย้อนจากธงครั้งเดียวแล้วให้สูงสุด 32 ตัวตามลูกศร |
-| 0 | Sparse Voxel Octree | แบ่งลูกบาศก์ใกล้ป่าซ้ำเป็น 8 ส่วน เก็บช่องว่างและใช้ A* ผ่านหน้าร่วม ลองสร้างแนวป่าขวางทั้งแผนที่แล้วดูจิ้งจอกบินข้าม |
+| 1 | Direct | Heads straight toward the flag and stops if blocked by trees |
+| 2 | DFS | Explores deep branches first; the found path can be very long |
+| 3 | BFS | Finds the fewest steps by treating all tiles as equal cost during search |
+| 4 | Dijkstra | Finds the lowest cost where grass is 1, mud is 3, and water is 6 |
+| 5 | A* | Uses Manhattan distance as a heuristic to guide search order |
+| 6 | NavMesh | Merges matching terrain into rectangles and runs A* across shared edge midpoints |
+| 7 | Boids | Up to 12 foxes follow A* with separation, alignment, and cohesion |
+| 8 | RVO | Up to 12 foxes sample angular velocities over fixed intervals to avoid each other, assuming others make the opposite adjustment |
+| 9 | Flow Field | Runs Dijkstra backward from the flag once and guides up to 32 foxes along the vector field |
+| 0 | Sparse Voxel Octree | Recursively subdivides cubes near trees into 8 octants, keeps empty space, and runs A* across shared faces. Try building a tree wall across the map and watch the fox fly over it |
 
-Explored นับจุดที่นำออกมาสำรวจของตัวนำหรือสนามร่วม ในโหมด NavMesh และ Octree หน่วยเป็นบริเวณ ขนาดอาจต่างกัน Lead cost สะสมตามระยะที่เดินและน้ำหนักพื้น ส่วนการบินคิดตามระยะสามมิติ At flag นับจำนวนที่ถึงธง
+**Explored** counts popped nodes for the leader or shared field; in NavMesh and Octree modes the unit is regions, which vary in size. **Lead cost** accumulates distance traveled weighted by terrain cost (or 3D distance while flying). **At flag** counts how many agents have reached the goal.
 
-ลองกด 3, 4, 5 บนแผนที่เริ่มต้นแล้วรอให้ถึงธง BFS มีต้นทุน 35 ส่วน Dijkstra และ A* มีต้นทุน 29 เท่ากัน โดยสำรวจ 214 และ 162 ช่องตามลำดับ
+Try pressing 3, 4, and 5 on the default map and waiting for the fox to reach the flag. BFS has a cost of 35, while both Dijkstra and A* achieve 29, exploring 214 and 162 tiles respectively.
 
-แบบจำลองใช้จุดแทนตัวละคร NavMesh ใช้สี่เหลี่ยมบนพื้นราบ การหลบกันของ Boids และ RVO เป็นการประมาณ จึงอาจซ้อนกันหรือติดทางแคบได้ Flow Field สาธิตการแชร์เส้นทางโดยไม่มีการหลบเฉพาะตัว
+The simulation models agents as points, NavMesh uses flat ground rectangles, and Boids/RVO avoidance are approximations—so agents may overlap or get stuck in narrow passages. Flow Field demonstrates shared pathing without per-agent collision avoidance.
 
-## Costs ค่าพื้นแต่ละช่อง
+## Costs (Per-Tile Traversal)
 
-กด **K** หรือคลิก **Costs** เพื่อดูค่าเดินเข้าช่องบนแผนที่ กดซ้ำเพื่อกลับไปดูตัวเลขเดิม ใช้พร้อม Details ได้ ลองชี้ช่องน้ำใน Dijkstra หากช่องก่อนหน้ามีต้นทุน 4 จะเห็น g = 10 (4 + 6) จุดเริ่มคิด 0 แม้พื้นใต้จุดเริ่มจะเป็นน้ำ
+Press **K** or click **Costs** to display tile entry costs on the map. Press again to restore the previous numbers. It can be combined with Details. Try hovering over a water tile in Dijkstra: if the previous tile cost 4, you will see `g = 10 (4 + 6)`. The start tile always costs 0, even if placed on water.
 
-| พื้น | ค่าเดินเข้า | ความเร็วพื้นฐานที่ 1× |
+| Terrain | Entry Cost | Base Speed at 1× |
 |---|---|---|
-| หญ้า | +1 | 3 ช่อง/วินาที |
-| โคลน | +3 | 1 ช่อง/วินาที |
-| น้ำ | +6 | 0.5 ช่อง/วินาที |
-| ต้นไม้ | ผ่านไม่ได้ | — |
+| Grass | +1 | 3 tiles/s |
+| Mud | +3 | 1 tile/s |
+| Water | +6 | 0.5 tiles/s |
+| Tree | Impassable | — |
 
-DFS และ BFS ยังเลือกทางตามลำดับการค้นหาของแต่ละวิธี เมื่อเดินจริงคิดต้นทุนตามพื้น ส่วน Octree บินข้ามพื้นจึงไม่เสียค่าพื้น
+DFS and BFS still choose routes by their own search order, though actual movement speed follows terrain cost. Octree flies over terrain and ignores ground cost.
 
-## Details ดูค่าการค้นหา
+## Details (Search Values)
 
-กด **L** หรือคลิก **Details** ในแผงซ้าย ชี้ช่องเพื่อดูพิกัด ค่าเดินเข้าช่อง ลำดับที่สำรวจ และค่าของวิธีที่เลือก กด **R** เพื่อเล่นใหม่และ **Space** เพื่อหยุดดูทีละช่วง เมื่อไม่ชี้ช่อง แผงจะแสดงจุดล่าสุดที่สำรวจ
+Press **L** or click **Details** in the left panel. Hover over a tile to inspect its coordinates, entry cost, exploration order, and algorithm-specific values. Press **R** to replay and **Space** to pause at each stage. When no tile is hovered, the panel shows the most recently explored node.
 
-| วิธี | ตัวเลขบนแผนที่และข้อมูลในแผง |
+| Algorithm | Map Numbers and Panel Data |
 |---|---|
-| Direct | ลำดับช่องบนแนวตรงและระยะจาก Start ถึงกลางช่อง |
-| DFS | ลำดับที่สำรวจ ความลึก และช่องก่อนหน้า |
-| BFS | จำนวนก้าวจาก Start และช่องก่อนหน้า |
-| Dijkstra | ต้นทุนสะสมต่ำสุด g จาก Start เริ่มที่ 0 และบวกค่าเดินเข้าช่องถัดไป |
-| A* | f = g + h โดย g คือต้นทุนสะสมและ h คือระยะ Manhattan ถึงธง |
-| NavMesh / Octree | หมายเลขบริเวณ ขนาด และต้นทุน g บนกราฟบริเวณ ชี้พื้นเพื่อดูบริเวณระดับพื้นดิน |
-| Boids / RVO | ค่า A* ของตัวนำ ความเร็ว และจำนวนเพื่อนที่อยู่ในระยะของวิธีนั้น RVO ใช้ช่วงคาดการณ์ 0.55 วินาที |
-| Flow Field | ต้นทุนที่เหลือถึงธง และช่องถัดไปตามสนามทิศทาง |
+| Direct | Tile index along the straight line and distance from Start to tile center |
+| DFS | Exploration order, depth, and parent tile |
+| BFS | Step count from Start and parent tile |
+| Dijkstra | Minimum cumulative cost `g` from Start, starting at 0 and adding each entered tile's cost |
+| A* | `f = g + h` where `g` is cumulative cost and `h` is Manhattan distance to the flag |
+| NavMesh / Octree | Region ID, size, and cost `g` on the region graph (hover ground to inspect ground-level regions) |
+| Boids / RVO | Leader's A* values, velocity, and neighbor count within the algorithm's radius (RVO uses a 0.55 s lookahead) |
+| Flow Field | Remaining cost to the flag and next tile along the direction field |
 
-ตัวเลขสีทองคือจุดที่เน้น สีเขียวคือจุดที่สำรวจแล้ว สำหรับ Dijkstra เมื่อค้นหาจบ เกมคำนวณต้นทุนไปยังช่องที่เหลือเพิ่มให้ดูเป็นสีขาวโดยไม่เพิ่มยอด Explored ช่องที่ไปไม่ได้จะแสดง Unreachable หรือ Tree / blocked ในแผง
+Gold numbers indicate the focused node; green marks explored nodes. For Dijkstra, after the search finishes, remaining reachable tiles are computed and shown in white without incrementing **Explored**. Unreachable tiles display `Unreachable` or `Tree / blocked` in the panel.
 
-เมื่อซูมออก เกมจะเว้นตัวเลขที่ซ้อนกัน โหมดตารางแสดงบริเวณไม่เกิน 17 × 17 ช่องรอบเมาส์หรือจุดล่าสุด เลื่อนเมาส์และซูมเข้าเพื่ออ่านช่องอื่น ส่วน NavMesh และ Octree แสดงป้ายของ 289 บริเวณล่าสุด
+When zoomed out, overlapping numbers are hidden. Grid modes display up to a 17 × 17 area around the cursor or last explored tile—move the mouse and zoom in to inspect other tiles. NavMesh and Octree display labels for the 289 most recent regions.
 
-## โค้ดและเครดิต
+## Code and Credits
 
-- src/details.rs ค่าบนแผนที่และรายละเอียดการค้นหา
-
-- src/editor.rs เครื่องมือวาด ประวัติการแก้ไข และไฟล์แผนที่
-- src/search.rs สร้างแผนที่และคำนวณเส้นทาง
-- src/sim.rs ควบคุมตัวละคร การหลบ และการทดสอบ ใช้ `cargo test`
-- src/main.rs ฉาก 3 มิติ ปุ่มควบคุมและภาพประกอบการค้นหา
-- [Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) — PixelMannen (CC0), rig and animation © 2014 tomkranis, glTF conversion © 2017 @AsoboStudio and @scurest ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Original GLB unchanged. See assets/Fox-license.md.
-- [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) — Kay Lousberg, CC0. Tree, rock, flag and palette. See assets/LICENSE.txt.
+- `src/details.rs` — map overlay values and search details
+- `src/editor.rs` — brush tools, undo/redo history, and map file I/O
+- `src/search.rs` — map generation and pathfinding algorithms
+- `src/sim.rs` — agent steering, avoidance, and tests (run with `cargo test`)
+- `src/main.rs` — 3D scene, controls, and search visualization
+- [Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) — PixelMannen (CC0), rig and animation © 2014 tomkranis, glTF conversion © 2017 @AsoboStudio and @scurest ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Original GLB unchanged. See `assets/Fox-license.md`.
+- [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) — Kay Lousberg, CC0. Tree, rock, flag and palette. See `assets/LICENSE.txt`.
