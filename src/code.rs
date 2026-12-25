@@ -1,5 +1,5 @@
 use crate::{
-    GOLD, Lab, MINT, MODES, MUTED,
+    Lab, WHITE, WHITE_MUTED, WHITE_SOFT,
     trace::{self, Event},
 };
 use bevy::prelude::*;
@@ -8,8 +8,7 @@ use std::sync::LazyLock;
 
 static SEARCH: LazyLock<Vec<&str>> = LazyLock::new(|| include_str!("search.rs").lines().collect());
 static SIM: LazyLock<Vec<&str>> = LazyLock::new(|| include_str!("sim.rs").lines().collect());
-pub const SIZE: Vec2 = Vec2::new(660., 428.);
-const ROWS: usize = 15;
+const ROWS: usize = 9;
 
 #[derive(Component)]
 pub struct Panel;
@@ -31,9 +30,6 @@ pub enum Label {
 #[derive(Resource, Default)]
 pub struct Code {
     pub open: bool,
-    pub pos: Option<Vec2>,
-    pub drag: Option<Vec2>,
-    pub hidden: bool,
     search: Option<Receiver<Event>>,
     motion: std::vec::IntoIter<Event>,
     pending: Vec<(Vec3, Vec3, usize, f32)>,
@@ -48,80 +44,77 @@ pub struct Code {
     done: bool,
 }
 
-pub fn setup(mut c: Commands) {
-    c.spawn((
-        Panel,
-        Interaction::default(),
-        GlobalZIndex(12),
-        BackgroundColor(Color::srgba(0.025, 0.055, 0.09, 0.97)),
-        Node {
-            position_type: PositionType::Absolute,
-            display: Display::None,
-            width: px(SIZE.x),
-            height: px(SIZE.y),
-            flex_direction: FlexDirection::Column,
-            padding: UiRect::all(px(14)),
-            border_radius: BorderRadius::all(px(15)),
-            overflow: Overflow::clip(),
-            ..default()
-        },
-    ))
-    .with_children(|p| {
-        let label = |row, h, size| {
-            (
-                row,
-                Text::default(),
-                TextLayout::no_wrap(),
-                TextFont {
-                    font_size: FontSize::Px(size),
-                    ..default()
-                },
-                TextColor(MINT),
-                BackgroundColor(Color::NONE),
-                Node {
-                    height: px(h),
-                    width: percent(100),
-                    ..default()
-                },
-            )
-        };
-        p.spawn(label(Label::Header, 33., 16.));
-        for i in 0..ROWS {
-            p.spawn(label(Label::Row(i), 20., 15.));
-        }
-        p.spawn(label(Label::Watch, 36., 15.));
-        p.spawn(Node {
-            column_gap: px(8),
-            ..default()
-        })
-        .with_children(|bar| {
-            for (action, name) in [
-                (Action::Play, "Space  Play / Pause"),
-                (Action::Step, ".  Step"),
-                (Action::Visit, "Enter  Node"),
-                (Action::Move, "O  Motion"),
-                (Action::Toggle, "J  Close"),
-            ] {
-                bar.spawn((
-                    action,
-                    Interaction::default(),
-                    Text::new(name),
-                    TextColor(MINT),
+pub fn spawn_panel(parent: &mut ChildSpawnerCommands) {
+    parent
+        .spawn((
+            Panel,
+            BackgroundColor(Color::srgb_u8(16, 16, 16)),
+            Node {
+                display: Display::None,
+                flex_shrink: 0.,
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::all(px(10)),
+                border_radius: BorderRadius::all(px(12)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+        ))
+        .with_children(|p| {
+            let label = |row, h, size| {
+                (
+                    row,
+                    Text::default(),
+                    TextLayout::no_wrap(),
                     TextFont {
-                        font_size: FontSize::Px(14.),
+                        font_size: FontSize::Px(size),
                         ..default()
                     },
+                    TextColor(WHITE_SOFT),
+                    BackgroundColor(Color::NONE),
                     Node {
-                        height: px(28),
-                        padding: UiRect::axes(px(10), px(4)),
-                        border_radius: BorderRadius::all(px(6)),
+                        height: px(h),
+                        width: percent(100),
                         ..default()
                     },
-                    BackgroundColor(Color::srgb(0.09, 0.21, 0.26)),
-                ));
+                )
+            };
+            p.spawn(label(Label::Header, 24., 14.));
+            for i in 0..ROWS {
+                p.spawn(label(Label::Row(i), 17., 13.));
             }
+            p.spawn(label(Label::Watch, 22., 13.));
+            p.spawn(Node {
+                column_gap: px(5),
+                ..default()
+            })
+            .with_children(|bar| {
+                for (action, name) in [
+                    (Action::Play, "Space  Play/Pause"),
+                    (Action::Step, ".  Step"),
+                    (Action::Visit, "Enter  Node"),
+                    (Action::Move, "O  Motion"),
+                    (Action::Toggle, "J  Close"),
+                ] {
+                    bar.spawn((
+                        action,
+                        Interaction::default(),
+                        Text::new(name),
+                        TextColor(WHITE),
+                        TextFont {
+                            font_size: FontSize::Px(12.),
+                            ..default()
+                        },
+                        Node {
+                            height: px(24),
+                            padding: UiRect::axes(px(6), px(3)),
+                            border_radius: BorderRadius::all(px(6)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgb_u8(38, 38, 38)),
+                    ));
+                }
+            });
         });
-    });
 }
 
 pub fn input(
@@ -151,8 +144,6 @@ pub fn input(
     if lab.dirty {
         *code = Code {
             open: true,
-            pos: code.pos,
-            hidden: code.hidden,
             search: Some(trace::search(&lab)),
             step: true,
             ..default()
@@ -265,7 +256,6 @@ impl Code {
 pub fn display(
     code: Res<Code>,
     lab: Res<Lab>,
-    scale: Res<UiScale>,
     mut panel: Single<&mut Node, With<Panel>>,
     mut labels: Query<(
         &Label,
@@ -276,16 +266,12 @@ pub fn display(
     )>,
     mut previous: Local<String>,
 ) {
-    let visible = code.open && !code.hidden;
-    panel.display = if visible {
+    panel.display = if code.open {
         Display::Flex
     } else {
         Display::None
     };
-    let pos = code.pos.unwrap_or_default() / scale.0;
-    panel.left = px(pos.x);
-    panel.top = px(pos.y);
-    if !visible {
+    if !code.open {
         return;
     }
     let (file, lines) = if code.in_sim {
@@ -307,8 +293,8 @@ pub fn display(
         .copied()
         .unwrap_or(0);
     let header = format!(
-        "RUST   {}    {}:{}    {}    #{}    Line hits {}",
-        MODES[lab.mode], file, code.line, state, code.hits, count
+        "{}:{}   {}   #{}   Line hits {}",
+        file, code.line, state, code.hits, count
     );
     if *previous == header && code.hits > 1 {
         return;
@@ -324,14 +310,14 @@ pub fn display(
                 let active = n == code.line;
                 let line = lines.get(n - 1).copied().unwrap_or("");
                 color.0 = if active {
-                    GOLD
+                    WHITE
                 } else if line.trim_start().starts_with("//") {
-                    MUTED
+                    WHITE_MUTED
                 } else {
-                    Color::srgb(0.83, 0.89, 0.96)
+                    WHITE_SOFT
                 };
                 bg.0 = if active {
-                    Color::srgb(0.21, 0.17, 0.095)
+                    Color::srgb_u8(48, 48, 48)
                 } else {
                     Color::NONE
                 };
@@ -340,11 +326,11 @@ pub fn display(
         };
         if text.0 != value {
             let max = if matches!(label, Label::Header) {
-                16.
+                14.
             } else {
-                15.
+                13.
             };
-            font.font_size = FontSize::Px((1000. / value.chars().count() as f32).min(max));
+            font.font_size = FontSize::Px((620. / value.chars().count() as f32).min(max));
             text.0 = value;
         }
     }
@@ -353,6 +339,7 @@ pub fn display(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MODES;
 
     #[test]
     fn source_locations_and_visits_match_all_modes() {
@@ -398,9 +385,10 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Code>()
             .init_resource::<Lab>()
-            .init_resource::<UiScale>()
             .init_resource::<ButtonInput<KeyCode>>()
-            .add_systems(Startup, setup)
+            .add_systems(Startup, |mut c: Commands| {
+                c.spawn(Node::default()).with_children(spawn_panel);
+            })
             .add_systems(
                 Update,
                 (

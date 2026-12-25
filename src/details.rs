@@ -428,7 +428,10 @@ mod tests {
             .init_resource::<Editor>()
             .init_resource::<UiScale>()
             .init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<Lab>()
+            .insert_resource(Lab {
+                map: crate::valley(),
+                ..default()
+            })
             .add_systems(
                 Update,
                 (

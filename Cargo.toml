@@ -12,10 +12,16 @@ trace-macro = { path = "trace-macro" }
 debug = 0
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 nokhwa = { version = "0.10.11", features = ["input-avfoundation"] }
 nokhwa-bindings-macos = "0.2.4"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSBezierPath", "NSColor", "NSGraphics", "NSImage", "NSResponder", "NSView", "NSVisualEffectView", "NSWindow", "block2", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer"] }
 ort = "=2.0.0-rc.11"
+raw-window-handle = "0.6"
 
 [patch.crates-io]
 # Computer_Vision's fix for the macOS Blocks ABI in the camera bindings.

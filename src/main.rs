@@ -3,6 +3,8 @@ mod details;
 mod editor;
 #[cfg(target_os = "macos")]
 mod gestures;
+#[cfg(target_os = "macos")]
+mod macos_window;
 mod search;
 mod sim;
 mod trace;
@@ -15,82 +17,85 @@ use search::*;
 use sim::*;
 const MINT: Color = Color::srgb(0.43, 0.95, 0.76);
 const GOLD: Color = Color::srgb(1., 0.77, 0.3);
-const MUTED: Color = Color::srgb(0.62, 0.74, 0.8);
+const WHITE: Color = Color::srgb_u8(245, 245, 245);
+const WHITE_SOFT: Color = Color::srgb_u8(205, 205, 205);
+const WHITE_MUTED: Color = Color::srgb_u8(160, 160, 160);
+const WHITE_DIM: Color = Color::srgb_u8(88, 88, 88);
 
 fn main() {
-    App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(AssetPlugin {
-                    file_path: if std::path::Path::new("assets/Fox.glb").is_file() {
-                        std::env::current_dir()
-                            .unwrap()
-                            .join("assets")
-                            .to_string_lossy()
-                            .into_owned()
-                    } else {
-                        "assets".into()
-                    },
-                    ..default()
-                })
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        title: "Trailhead   /   Pathfinding lab".into(),
-                        #[cfg(target_os = "macos")]
-                        transparent: true,
-                        #[cfg(target_os = "macos")]
-                        titlebar_transparent: true,
-                        #[cfg(target_os = "macos")]
-                        fullsize_content_view: true,
-                        #[cfg(target_os = "macos")]
-                        composite_alpha_mode: bevy::window::CompositeAlphaMode::PostMultiplied,
-                        resolution: (1280, 800).into(),
-                        ..default()
-                    }),
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(AssetPlugin {
+                file_path: if std::path::Path::new("assets/Fox.glb").is_file() {
+                    std::env::current_dir()
+                        .unwrap()
+                        .join("assets")
+                        .to_string_lossy()
+                        .into_owned()
+                } else {
+                    "assets".into()
+                },
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Trailhead   /   Pathfinding lab".into(),
+                    #[cfg(target_os = "macos")]
+                    transparent: true,
+                    #[cfg(target_os = "macos")]
+                    titlebar_transparent: true,
+                    #[cfg(target_os = "macos")]
+                    fullsize_content_view: true,
+                    #[cfg(target_os = "macos")]
+                    composite_alpha_mode: bevy::window::CompositeAlphaMode::PostMultiplied,
+                    resolution: (1280, 800).into(),
                     ..default()
                 }),
+                ..default()
+            }),
+    )
+    .insert_resource(ClearColor(if cfg!(target_os = "macos") {
+        Color::NONE
+    } else {
+        Color::BLACK
+    }))
+    .insert_resource(GlobalAmbientLight {
+        brightness: 650.,
+        ..default()
+    })
+    .init_resource::<details::Inspector>()
+    .init_resource::<Lab>()
+    .init_resource::<code::Code>()
+    .init_resource::<editor::Editor>()
+    .init_resource::<FoxInput>()
+    .add_systems(Startup, (setup, spawn_sidebar, view::cameras).chain())
+    .add_systems(
+        Update,
+        (
+            view::resize,
+            select_row,
+            controls,
+            editor::select,
+            view::navigate,
+            view::display_fov,
+            code::input,
+            details::toggle,
+            rebuild,
+            advance,
+            draw,
+            animate,
+            hud,
+            editor::display,
+            details::describe,
+            details::labels,
+            code::display,
         )
-        .add_plugins(UiMaterialPlugin::<view::Glass>::default())
-        .insert_resource(ClearColor(if cfg!(target_os = "macos") {
-            Color::NONE
-        } else {
-            Color::BLACK
-        }))
-        .insert_resource(GlobalAmbientLight {
-            brightness: 650.,
-            ..default()
-        })
-        .init_resource::<details::Inspector>()
-        .init_resource::<Lab>()
-        .init_resource::<code::Code>()
-        .init_resource::<editor::Editor>()
-        .add_systems(
-            Startup,
-            (setup, code::setup, editor::setup, view::cameras).chain(),
-        )
-        .add_systems(
-            Update,
-            (
-                view::resize,
-                select_row,
-                controls,
-                editor::select,
-                view::navigate,
-                code::input,
-                details::toggle,
-                rebuild,
-                advance,
-                draw,
-                animate,
-                hud,
-                editor::display,
-                details::describe,
-                details::labels,
-                code::display,
-            )
-                .chain(),
-        )
-        .run();
+            .chain(),
+    );
+    #[cfg(target_os = "macos")]
+    app.add_systems(PostUpdate, macos_window::style);
+    app.run();
 }
 #[derive(Component)]
 enum Terrain {
@@ -169,6 +174,19 @@ struct Fox(usize);
 #[derive(Component)]
 struct Readout;
 #[derive(Component)]
+struct FoxCount;
+#[derive(Resource, Default)]
+struct FoxInput {
+    editing: bool,
+    buffer: String,
+    last_click: f64,
+}
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum FoxButton {
+    Minus,
+    Plus,
+}
+#[derive(Component)]
 struct Row(usize);
 #[derive(Resource)]
 struct Art {
@@ -221,47 +239,154 @@ fn setup(
         },
         Transform::from_xyz(-6., 11., 4.).looking_at(Vec3::ZERO, Vec3::Y),
     ));
-    let panel_node = Node {
-        position_type: PositionType::Absolute,
-        width: px(view::SIZE.x),
-        height: px(view::SIZE.y),
-        padding: UiRect::all(px(19)),
-        flex_direction: FlexDirection::Column,
-        border_radius: BorderRadius::all(px(26)),
-        ..default()
-    };
-    c.spawn((panel_node,view::Panel)).with_children(|panel| {
-        let label = |s:&str,size:f32,color| (
-            Text::new(s),TextFont{font_size:FontSize::Px(size),..default()},TextColor(color)
-        );
-        panel.spawn(label("Trailhead     ::",23.,Color::WHITE));
-        panel.spawn((code::Action::Toggle,Interaction::default(),label("Pathfinding lab    [J] Code",14.,MINT)));
+}
+
+fn spawn_sidebar(mut c: Commands) {
+    c.spawn((
+        view::Panel,
+        BackgroundColor(Color::srgb_u8(8, 8, 8)),
+        BorderColor::all(Color::srgba(1., 1., 1., 0.22)),
+        Node {
+            position_type: PositionType::Absolute,
+            width: px(view::SIZE.x),
+            padding: UiRect::all(px(15)),
+            border: UiRect::all(px(1)),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(8),
+            border_radius: BorderRadius::all(px(24)),
+            ..default()
+        },
+    ))
+    .with_children(|panel| {
+        let label = |value: &str, size: f32, color| {
+            (Text::new(value), TextFont::from_font_size(size), TextColor(color))
+        };
+        panel
+            .spawn(Node {
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::SpaceBetween,
+                ..default()
+            })
+            .with_children(|header| {
+                header.spawn(label("Trailhead", 23., WHITE));
+                header
+                    .spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(5),
+                        ..default()
+                    })
+                    .with_children(|controls| {
+                        let button = |b: FoxButton, symbol: &str| {
+                            (
+                                b,
+                                Interaction::default(),
+                                label(symbol, 14., WHITE),
+                                TextLayout::justify(Justify::Center),
+                                Node {
+                                    width: px(24),
+                                    height: px(22),
+                                    padding: UiRect::top(px(2)),
+                                    border_radius: BorderRadius::all(px(7)),
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgba(1., 1., 1., 0.12)),
+                            )
+                        };
+                        controls.spawn(label("Foxes", 12., WHITE_SOFT));
+                        controls.spawn(button(FoxButton::Minus, "-"));
+                        controls.spawn((
+                            FoxCount,
+                            Interaction::default(),
+                            label("1", 13., WHITE),
+                            TextLayout::justify(Justify::Center),
+                            Node {
+                                width: px(38),
+                                height: px(22),
+                                padding: UiRect::top(px(2)),
+                                border_radius: BorderRadius::all(px(6)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                        ));
+                        controls.spawn(button(FoxButton::Plus, "+"));
+                    });
+                header.spawn((
+                    code::Action::Toggle,
+                    Interaction::default(),
+                    label("[J] Code", 14., WHITE_SOFT),
+                ));
+            });
         #[cfg(target_os = "macos")]
-        panel.spawn((gestures::Status,label(gestures::OFF,12.,MINT),Node{height:px(16.),..default()}));
-        #[cfg(not(target_os = "macos"))]
-        panel.spawn(Node{height:px(16.),..default()});
-        for (i,name) in MODES.iter().enumerate() {
-            panel.spawn((
-                Row(i),Interaction::default(),
-                label(&format!("  {}   {}",(i+1)%10,name),16.,Color::WHITE),
-                Node{height:px(29.),padding:UiRect::top(px(4)),border_radius:BorderRadius::all(px(10)),..default()},
-                BackgroundColor(Color::NONE)
-            ));
-        }
-        panel.spawn(Node{height:px(9.),..default()});
-        panel.spawn((Readout,label("",14.,GOLD)));
-        panel.spawn(Node{margin:UiRect::vertical(px(5)),height:px(24),column_gap:px(6),..default()})
-            .with_children(|row| {
-                for toggle in [details::Toggle::Details,details::Toggle::Costs] {
-                    row.spawn((toggle, Interaction::default(),label("",13.,MINT),
-                        Node{width:px(103),height:px(24),padding:UiRect::top(px(3)),border_radius:BorderRadius::all(px(7)),..default()},
-                        BackgroundColor(Color::srgba(0.1,0.6,0.55,0.22))));
+        panel.spawn((gestures::Status, label(gestures::OFF, 12., WHITE_SOFT)));
+        panel
+            .spawn(Node {
+                display: Display::Grid,
+                grid_template_columns: RepeatedGridTrack::flex(2, 1.),
+                column_gap: px(6),
+                row_gap: px(3),
+                ..default()
+            })
+            .with_children(|grid| {
+                for (i, name) in MODES.iter().enumerate() {
+                    grid.spawn((
+                        Row(i),
+                        Interaction::default(),
+                        label(&format!("{}   {}", (i + 1) % 10, name), 14., WHITE_SOFT),
+                        Node {
+                            height: px(23),
+                            padding: UiRect::axes(px(8), px(2)),
+                            border_radius: BorderRadius::all(px(7)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                    ));
                 }
             });
-        let help = "Drag orbit   Scroll zoom\nWASD pan     X recenter\nR replay     C reset\nF speed      Space pause\nV path       H hide UI\nP view   N random   K costs";
-        panel.spawn((details::Help(help),label(help,13.,MUTED)));
+        editor::spawn_tools(panel);
+        panel
+            .spawn(Node {
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(Node {
+                    column_gap: px(5),
+                    ..default()
+                })
+                .with_children(|buttons| {
+                    for toggle in [details::Toggle::Details, details::Toggle::Costs] {
+                        buttons.spawn((
+                            toggle,
+                            Interaction::default(),
+                            label("", 12., WHITE_SOFT),
+                            Node {
+                                width: px(95),
+                                height: px(24),
+                                padding: UiRect::top(px(4)),
+                                border_radius: BorderRadius::all(px(7)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgba(1., 1., 1., 0.12)),
+                        ));
+                    }
+                });
+                view::spawn_fov(row);
+            });
+        panel.spawn((Readout, label("", 14., WHITE)));
+        code::spawn_panel(panel);
+        let help = "Drag orbit   Scroll zoom   WASD pan   X recenter\nSpace play/pause   F speed   R replay   C reset\nP view   V path   N random   -/+ foxes   H hide UI";
+        panel.spawn((
+            details::Help(help),
+            label(help, 13., WHITE_MUTED),
+            Node {
+                margin: UiRect::top(Val::Auto),
+                ..default()
+            },
+        ));
     });
 }
+
 fn rebuild(
     mut c: Commands,
     mut lab: ResMut<Lab>,
@@ -422,16 +547,89 @@ fn rebuild(
         ));
     }
 }
-fn select_row(rows: Query<(&Row, &Interaction), Changed<Interaction>>, mut lab: ResMut<Lab>) {
+fn select_row(
+    rows: Query<(&Row, &Interaction), Changed<Interaction>>,
+    fox_buttons: Query<(&FoxButton, &Interaction), Changed<Interaction>>,
+    fox_count: Query<&Interaction, (With<FoxCount>, Changed<Interaction>)>,
+    time: Res<Time>,
+    mut fox_input: ResMut<FoxInput>,
+    mut lab: ResMut<Lab>,
+) {
+    for interaction in &fox_count {
+        if *interaction == Interaction::Pressed {
+            let now = time.elapsed_secs_f64();
+            if !fox_input.editing && now - fox_input.last_click <= 0.45 {
+                fox_input.editing = true;
+                fox_input.buffer = lab.agent_count().to_string();
+                fox_input.last_click = 0.;
+            } else if !fox_input.editing {
+                fox_input.last_click = now;
+            }
+        }
+    }
     for (row, interaction) in &rows {
         if *interaction == Interaction::Pressed {
+            fox_input.editing = false;
+            fox_input.buffer.clear();
             lab.mode = row.0;
             lab.dirty = true
         }
     }
+    for (button, interaction) in &fox_buttons {
+        if *interaction == Interaction::Pressed {
+            fox_input.editing = false;
+            fox_input.buffer.clear();
+            let delta = match button {
+                FoxButton::Minus => -1,
+                FoxButton::Plus => 1,
+            };
+            lab.adjust_agents(delta);
+        }
+    }
 }
-fn controls(keys: Res<ButtonInput<KeyCode>>, mut lab: ResMut<Lab>) {
+fn controls(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut fox_input: ResMut<FoxInput>,
+    mut lab: ResMut<Lab>,
+) {
     use KeyCode::*;
+    if fox_input.editing {
+        for (i, k) in [
+            Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+        ]
+        .iter()
+        .enumerate()
+        {
+            if keys.just_pressed(*k) && fox_input.buffer.len() < 3 {
+                fox_input.buffer.push((b'0' + i as u8) as char);
+            }
+        }
+        for (i, k) in [
+            Numpad0, Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7, Numpad8,
+            Numpad9,
+        ]
+        .iter()
+        .enumerate()
+        {
+            if keys.just_pressed(*k) && fox_input.buffer.len() < 3 {
+                fox_input.buffer.push((b'0' + i as u8) as char);
+            }
+        }
+        if keys.just_pressed(Backspace) {
+            fox_input.buffer.pop();
+        }
+        if keys.just_pressed(Enter) || keys.just_pressed(NumpadEnter) {
+            if let Ok(value) = fox_input.buffer.parse::<usize>() {
+                lab.set_agents(value);
+            }
+            fox_input.editing = false;
+            fox_input.buffer.clear();
+        } else if keys.just_pressed(Escape) {
+            fox_input.editing = false;
+            fox_input.buffer.clear();
+        }
+        return;
+    }
     for (i, k) in [
         Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0,
     ]
@@ -442,6 +640,12 @@ fn controls(keys: Res<ButtonInput<KeyCode>>, mut lab: ResMut<Lab>) {
             lab.mode = i;
             lab.dirty = true
         }
+    }
+    if keys.just_pressed(Equal) || keys.just_pressed(NumpadAdd) {
+        lab.adjust_agents(1);
+    }
+    if keys.just_pressed(Minus) || keys.just_pressed(NumpadSubtract) {
+        lab.adjust_agents(-1);
     }
     if keys.just_pressed(KeyR) {
         lab.dirty = true
@@ -471,6 +675,156 @@ fn advance(mut lab: ResMut<Lab>, time: Res<Time>, mut code: ResMut<code::Code>) 
         dt -= step
     }
 }
+
+#[cfg(test)]
+mod playback_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn startup_waits_for_space() {
+        let mut lab = Lab::default();
+        lab.reset();
+        let start = lab.agents[0].pos;
+        let mut time: Time = Time::default();
+        time.advance_by(Duration::from_secs(5));
+        let mut app = App::new();
+        app.insert_resource(lab)
+            .insert_resource(time)
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<FoxInput>()
+            .init_resource::<code::Code>()
+            .add_systems(Update, (controls, advance).chain());
+
+        app.update();
+        let lab = app.world().resource::<Lab>();
+        assert_eq!(lab.reveal, 0.);
+        assert_eq!(lab.agents[0].pos, start);
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Space);
+        app.update();
+        let lab = app.world().resource::<Lab>();
+        assert!(!lab.paused);
+        assert!(lab.reveal > 0.);
+        assert_ne!(lab.agents[0].pos, start);
+    }
+
+    #[test]
+    fn adjust_character_count_with_keys_and_buttons() {
+        let mut lab = Lab::default();
+        lab.reset();
+        assert_eq!(lab.agents.len(), 1);
+        let mut app = App::new();
+        app.insert_resource(lab)
+            .insert_resource(Time::<()>::default())
+            .init_resource::<FoxInput>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .add_systems(
+                Update,
+                (
+                    select_row,
+                    controls,
+                    |mut lab: ResMut<Lab>| {
+                        if lab.dirty {
+                            lab.reset();
+                        }
+                    },
+                )
+                    .chain(),
+            );
+
+        let plus = app
+            .world_mut()
+            .spawn((FoxButton::Plus, Interaction::Pressed))
+            .id();
+        let minus = app
+            .world_mut()
+            .spawn((FoxButton::Minus, Interaction::None))
+            .id();
+        let count_ui = app
+            .world_mut()
+            .spawn((FoxCount, Interaction::None))
+            .id();
+        app.update();
+        assert_eq!(app.world().resource::<Lab>().agents.len(), 2);
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Equal);
+        app.update();
+        assert_eq!(app.world().resource::<Lab>().agents.len(), 3);
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        *app.world_mut().get_mut::<Interaction>(plus).unwrap() = Interaction::None;
+        *app.world_mut().get_mut::<Interaction>(minus).unwrap() = Interaction::Pressed;
+        app.update();
+        assert_eq!(app.world().resource::<Lab>().agents.len(), 2);
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Minus);
+        app.update();
+        assert_eq!(app.world().resource::<Lab>().agents.len(), 1);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Minus);
+        app.update();
+        assert_eq!(app.world().resource::<Lab>().agents.len(), 1);
+
+        // Double-click FoxCount to type a number and press Enter to confirm.
+        *app.world_mut().get_mut::<Interaction>(minus).unwrap() = Interaction::None;
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_secs(1));
+        *app.world_mut().get_mut::<Interaction>(count_ui).unwrap() = Interaction::Pressed;
+        app.update();
+        assert!(!app.world().resource::<FoxInput>().editing);
+
+        *app.world_mut().get_mut::<Interaction>(count_ui).unwrap() = Interaction::None;
+        app.update();
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_millis(200));
+        *app.world_mut().get_mut::<Interaction>(count_ui).unwrap() = Interaction::Pressed;
+        app.update();
+        assert!(app.world().resource::<FoxInput>().editing);
+
+        let initial_mode = app.world().resource::<Lab>().mode;
+        app.world_mut().resource_mut::<FoxInput>().buffer.clear();
+        for key in [KeyCode::Digit2, KeyCode::Digit5] {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .reset_all();
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(key);
+            app.update();
+        }
+        assert_eq!(app.world().resource::<Lab>().mode, initial_mode);
+        assert_eq!(app.world().resource::<FoxInput>().buffer, "25");
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Enter);
+        app.update();
+        assert!(!app.world().resource::<FoxInput>().editing);
+        assert_eq!(app.world().resource::<Lab>().agents.len(), 25);
+    }
+}
+
 fn draw(lab: Res<Lab>, mut foxes: Query<(&Fox, &mut Transform, &mut Visibility)>, mut g: Gizmos) {
     for (f, mut t, mut vis) in &mut foxes {
         let a = &lab.agents[f.0];
@@ -569,8 +923,15 @@ fn animate(
 }
 fn hud(
     lab: Res<Lab>,
+    fox_input: Res<FoxInput>,
+    code: Res<code::Code>,
     inspector: Res<details::Inspector>,
     mut info: Single<&mut Text, With<Readout>>,
+    mut fox_count: Single<
+        (&mut Text, &Interaction, &mut BackgroundColor),
+        (With<FoxCount>, Without<Readout>, Without<Row>, Without<FoxButton>),
+    >,
+    mut fox_buttons: Query<(&Interaction, &mut BackgroundColor), (With<FoxButton>, Without<Row>)>,
     mut rows: Query<(&Row, &Interaction, &mut BackgroundColor, &mut TextColor)>,
     mut c: Commands,
     mut captured: Local<bool>,
@@ -578,17 +939,13 @@ fn hud(
     for (row, interaction, mut bg, mut fg) in &mut rows {
         let selected = row.0 == lab.mode;
         bg.0 = if selected {
-            MINT
+            WHITE
         } else if *interaction == Interaction::Hovered {
             Color::srgba(1., 1., 1., 0.12)
         } else {
             Color::NONE
         };
-        fg.0 = if selected {
-            Color::srgb_u8(12, 28, 39)
-        } else {
-            Color::WHITE
-        };
+        fg.0 = if selected { Color::BLACK } else { WHITE_SOFT };
     }
     let total = lab.plan.seen.len();
     let seen = (lab.reveal as usize).min(total);
@@ -648,15 +1005,36 @@ fn hud(
     } else {
         tip
     };
-    info.0 = format!(
-        "{}   /   {}x\n\nExplored      {}\nLead cost     {:.1}\nAt flag       {}/{}\n\nGrass +1  Mud +3  Water +6\n\n{tip}",
-        status,
-        lab.speed,
-        seen,
-        lab.agents[0].cost,
-        arrived,
-        lab.agents.len()
-    );
+    let speed = lab.speed;
+    let cost = lab.agents[0].cost;
+    let count = lab.agents.len();
+    if fox_input.editing {
+        fox_count.0.0 = format!("{}|", fox_input.buffer);
+        fox_count.2.0 = Color::srgba(1., 1., 1., 0.22);
+    } else {
+        fox_count.0.0 = lab.agent_count().to_string();
+        fox_count.2.0 = if *fox_count.1 == Interaction::Hovered {
+            Color::srgba(1., 1., 1., 0.08)
+        } else {
+            Color::NONE
+        };
+    }
+    for (interaction, mut bg) in &mut fox_buttons {
+        bg.0 = match *interaction {
+            Interaction::Pressed => Color::srgba(1., 1., 1., 0.30),
+            Interaction::Hovered => Color::srgba(1., 1., 1., 0.22),
+            Interaction::None => Color::srgba(1., 1., 1., 0.12),
+        };
+    }
+    info.0 = if code.open {
+        format!(
+            "{status}   /   {speed}x\nExplored {seen}    Lead cost {cost:.1}    At flag {arrived}/{count}"
+        )
+    } else {
+        format!(
+            "{status}   /   {speed}x\n\nExplored {seen}    Lead cost {cost:.1}    At flag {arrived}/{count}\n\nGrass +1  Mud +3  Water +6\n\n{tip}"
+        )
+    };
     if !*captured && lab.agents[0].cost >= 10. && std::env::var_os("TRAIL_CAPTURE").is_some() {
         *captured = true;
         c.spawn(Screenshot::primary_window())

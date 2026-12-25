@@ -1,11 +1,11 @@
-use crate::{GOLD, Lab, MAX_SIDE, MIN_SIDE, MINT, MUTED, Map, START, valley};
+use crate::{
+    GOLD, Lab, MAX_SIDE, MIN_SIDE, MINT, Map, START, WHITE, WHITE_DIM, WHITE_MUTED, WHITE_SOFT,
+    valley,
+};
 use bevy::prelude::*;
 use std::fs;
 
-pub const SIZE: Vec2 = Vec2::new(804., 88.);
 const FILE: &str = "trailhead.map";
-#[derive(Component)]
-pub struct Dock;
 #[derive(Component, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     Start,
@@ -314,25 +314,16 @@ impl Editor {
 }
 #[derive(Component)]
 pub struct Hint;
-pub fn setup(mut c: Commands) {
-    c.spawn((
-        Dock,
-        Node {
-            position_type: PositionType::Absolute,
-            width: px(SIZE.x),
-            height: px(SIZE.y),
-            padding: UiRect::axes(px(16), px(12)),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(7),
-            ..default()
-        },
-    ))
-    .with_children(|p| {
-        p.spawn(Node {
+pub fn spawn_tools(panel: &mut ChildSpawnerCommands) {
+    panel
+        .spawn(Node {
+            display: Display::Grid,
+            grid_template_columns: RepeatedGridTrack::flex(7, 1.),
             column_gap: px(5),
+            row_gap: px(5),
             ..default()
         })
-        .with_children(|row| {
+        .with_children(|grid| {
             for (t, name) in [
                 (Start, "Start"),
                 (Flag, "Flag"),
@@ -349,37 +340,26 @@ pub fn setup(mut c: Commands) {
                 (Shrink, "Map -"),
                 (Grow, "Map +"),
             ] {
-                row.spawn((
+                grid.spawn((
                     Button,
                     t,
                     Node {
-                        width: px(if t == Random { 65 } else { 49 }),
-                        height: px(34),
+                        height: px(27),
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
-                        border_radius: BorderRadius::all(px(11)),
+                        border_radius: BorderRadius::all(px(7)),
                         ..default()
                     },
                 ))
-                .with_child((
-                    Text::new(name),
-                    TextFont {
-                        font_size: FontSize::Px(14.),
-                        ..default()
-                    },
-                ));
+                .with_child((Text::new(name), TextFont::from_font_size(13.)));
             }
         });
-        p.spawn((
-            Hint,
-            Text::default(),
-            TextFont {
-                font_size: FontSize::Px(13.),
-                ..default()
-            },
-            TextColor(MUTED),
-        ));
-    });
+    panel.spawn((
+        Hint,
+        Text::default(),
+        TextFont::from_font_size(13.),
+        TextColor(WHITE_MUTED),
+    ));
 }
 pub fn select(
     mut e: ResMut<Editor>,
@@ -451,7 +431,7 @@ pub fn display(
             || (t == Shrink && side == MIN_SIDE);
         let selected = t == e.tool;
         bg.0 = if selected {
-            t.color()
+            WHITE
         } else {
             Color::srgba(
                 1.,
@@ -468,11 +448,11 @@ pub fn display(
             label.0 = if selected {
                 Color::BLACK
             } else if disabled {
-                Color::srgb(0.5, 0.52, 0.54)
+                WHITE_DIM
             } else if t.brush() || t == Start || t == Flag {
-                t.color()
+                WHITE
             } else {
-                Color::WHITE
+                WHITE_SOFT
             };
         }
     }

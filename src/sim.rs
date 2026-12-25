@@ -27,6 +27,7 @@ pub struct Lab {
     pub start: usize,
     pub goal: usize,
     pub mode: usize,
+    pub agent_count: Option<usize>,
     pub plan: Plan,
     pub agents: Vec<Agent>,
     pub(crate) peers: Vec<(Vec3, Vec3)>,
@@ -39,14 +40,15 @@ pub struct Lab {
 impl Default for Lab {
     fn default() -> Self {
         Self {
-            map: valley(),
+            map: Map::grass(MIN_SIDE),
             start: START,
             goal: 46,
             mode: 4,
+            agent_count: None,
             plan: Plan::default(),
             agents: vec![],
             peers: Vec::new(),
-            paused: false,
+            paused: true,
             speed: 1.,
             reveal: 0.,
             overlay: true,
@@ -55,16 +57,37 @@ impl Default for Lab {
     }
 }
 impl Lab {
+    pub const MAX_AGENTS: usize = 128;
+    pub fn default_agent_count(mode: usize) -> usize {
+        match mode {
+            6 | 7 => 12,
+            8 => 32,
+            _ => 1,
+        }
+    }
+    pub fn agent_count(&self) -> usize {
+        let max = self.map.len().saturating_sub(1).clamp(1, Self::MAX_AGENTS);
+        self.agent_count
+            .unwrap_or_else(|| Self::default_agent_count(self.mode))
+            .clamp(1, max)
+    }
+    pub fn set_agents(&mut self, count: usize) {
+        let max = self.map.len().saturating_sub(1).clamp(1, Self::MAX_AGENTS);
+        let next = count.clamp(1, max);
+        if next != self.agent_count() {
+            self.agent_count = Some(next);
+            self.dirty = true;
+        }
+    }
+    pub fn adjust_agents(&mut self, delta: isize) {
+        self.set_agents(self.agent_count().saturating_add_signed(delta));
+    }
     pub fn reset(&mut self) {
         self.plan = plan(&self.map, self.start, self.goal, self.mode);
         self.reveal = 0.;
         self.dirty = false;
         self.agents.clear();
-        let count = match self.mode {
-            6 | 7 => 12,
-            8 => 32,
-            _ => 1,
-        };
+        let count = self.agent_count();
         let mut spawns = vec![self.start];
         if count > 1 {
             spawns.extend(
@@ -295,7 +318,11 @@ mod tests {
     #[test]
     fn valley_replay() {
         for mode in 0..10 {
-            let mut lab = Lab { mode, ..default() };
+            let mut lab = Lab {
+                map: valley(),
+                mode,
+                ..default()
+            };
             lab.reset();
             for _ in 0..12000 {
                 lab.step(1. / 120.);
