@@ -4,7 +4,7 @@ An NPC pathfinding simulation built with Bevy 0.19.1 on grids ranging from 16 ×
 
 Open **Play Trailhead.command** on macOS or run `cargo run --locked` in this directory. Rust and Cargo are required; the first launch may take a moment to build.
 
-![Map preview](preview.png)
+![Map preview](assets/preview.png)
 
 ## Camera and Left Panel
 

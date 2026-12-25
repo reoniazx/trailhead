@@ -1038,6 +1038,6 @@ fn hud(
     if !*captured && lab.agents[0].cost >= 10. && std::env::var_os("TRAIL_CAPTURE").is_some() {
         *captured = true;
         c.spawn(Screenshot::primary_window())
-            .observe(save_to_disk("preview.png"));
+            .observe(save_to_disk("assets/preview.png"));
     }
 }
